@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-serif), ui-serif, Georgia, serif;
+  --color-canvas: #f4f3ef;
+  --color-ink: #111111;
+  --color-muted: #555555;
+}
+
+:root {
+  --bg-canvas: #f4f3ef;
+  --text-ink: #111111;
+  --text-muted: #555555;
+  --border-subtle: rgba(0, 0, 0, 0.08);
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-ink);
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow:
+    0 20px 50px -24px rgba(17, 17, 17, 0.14),
+    0 4px 16px -4px rgba(17, 17, 17, 0.05);
+}
+
+.paper-card {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow:
+    0 28px 60px -25px rgba(17, 17, 17, 0.14),
+    0 6px 20px -6px rgba(17, 17, 17, 0.06);
+}
