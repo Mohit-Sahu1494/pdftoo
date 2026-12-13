@@ -1,0 +1,91 @@
+
+name: Build and deploy Next.js to Azure Web App - pdftools
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.x"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build Next.js application
+        run: npm run build
+
+      - name: Verify standalone build
+        run: |
+          test -f .next/standalone/server.js
+          test -d .next/standalone/.next
+
+      - name: Prepare standalone deployment
+        run: |
+          mkdir -p .next/standalone/.next
+
+          cp -r .next/static .next/standalone/.next/static
+
+          if [ -d public ]; then
+            cp -r public .next/standalone/public
+          fi
+
+      - name: Upload standalone artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextjs-app
+          path: .next/standalone/
+          include-hidden-files: true
+          retention-days: 1
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: nextjs-app
+          path: ./deploy
+
+      - name: Verify deployment artifact
+        run: |
+          test -f ./deploy/server.js
+          test -d ./deploy/.next
+
+      - name: Login to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_3BD144360A894F7E9DEED588EA0EFE81 }}
+          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_4BBCAACFCCE64327BA51EC27B16AB3B4 }}
+          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_A3822769480C41A99070A6688E64AA87 }}
+
+      - name: Deploy to Azure Web App
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: pdftools
+          slot-name: Production
+          package: ./deploy
