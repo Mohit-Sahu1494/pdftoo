@@ -266,15 +266,30 @@ export function PrintUploadCard({ initialRates }: { initialRates: StoreRates }) 
             method: "POST",
             body: formData,
           });
-          const data = await res.json();
-          if (!res.ok) {
-            setError(data.error || `Failed to upload "${file.name}".`);
+          const rawText = await res.text();
+          let data: {
+            error?: string;
+            fileKey?: string;
+            originalName?: string;
+            pages?: number;
+            sizeBytes?: number;
+          } = {};
+          try {
+            data = JSON.parse(rawText);
+          } catch {
+            // Non-JSON response (e.g. 413/502)
+          }
+          if (!res.ok || !data.fileKey || !data.pages) {
+            setError(
+              data.error ||
+                `Failed to upload "${file.name}" (HTTP ${res.status}).`
+            );
           } else {
             newlyUploaded.push({
               fileKey: data.fileKey,
-              originalName: data.originalName,
+              originalName: data.originalName || file.name,
               totalPages: data.pages,
-              sizeBytes: data.sizeBytes,
+              sizeBytes: data.sizeBytes ?? file.size,
               pageMode: "all",
               pageRangeInput: `1-${data.pages}`,
             });

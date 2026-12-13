@@ -8,8 +8,22 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import {
+  deleteCloudinaryPdf,
+  getPrivatePdfUrl as getCloudinaryPdfUrl,
+  isCloudinaryConfigured,
+  uploadPrivatePdf as uploadCloudinaryPdf,
+} from "./cloudinary";
 
 const LOCAL_STORAGE_DIR = path.join(process.cwd(), ".printkaro-storage");
+
+export type StorageProvider = "cloudinary" | "r2" | "local";
+
+export function getActiveStorageProvider(): StorageProvider {
+  if (isCloudinaryConfigured()) return "cloudinary";
+  if (isR2Configured()) return "r2";
+  return "local";
+}
 
 function isR2Configured(): boolean {
   return Boolean(
@@ -90,6 +104,11 @@ export async function uploadPrivatePdf(
 ): Promise<void> {
   const safeKey = sanitizeKey(fileKey);
 
+  if (isCloudinaryConfigured()) {
+    await uploadCloudinaryPdf(safeKey, buffer);
+    return;
+  }
+
   if (isR2Configured()) {
     const client = getR2Client();
     await client.send(
@@ -105,7 +124,7 @@ export async function uploadPrivatePdf(
 
   if (process.env.VERCEL === "1" || process.env.NODE_ENV === "production") {
     throw new Error(
-      "Cloudflare R2 credentials (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME) must be configured in production."
+      "Cloudinary or Cloudflare R2 storage credentials must be configured in production."
     );
   }
 
@@ -120,6 +139,10 @@ export async function getSignedPdfUrl(
   originOverride?: string
 ): Promise<string> {
   const safeKey = sanitizeKey(fileKey);
+
+  if (isCloudinaryConfigured()) {
+    return getCloudinaryPdfUrl(safeKey, expiresInSeconds);
+  }
 
   if (isR2Configured()) {
     const client = getR2Client();
@@ -146,6 +169,11 @@ export async function getSignedPdfUrl(
 export async function deletePrivatePdf(fileKey: string): Promise<void> {
   if (!fileKey) return;
   const safeKey = sanitizeKey(fileKey);
+
+  if (isCloudinaryConfigured()) {
+    await deleteCloudinaryPdf(safeKey);
+    return;
+  }
 
   if (isR2Configured()) {
     const client = getR2Client();

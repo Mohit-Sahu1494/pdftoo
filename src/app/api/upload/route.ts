@@ -9,13 +9,14 @@ export const runtime = "nodejs";
 
 function isPdfHeader(buffer: Buffer): boolean {
   if (buffer.length < 5) return false;
-  return buffer.subarray(0, 5).toString("ascii") === "%PDF-";
+  return buffer.subarray(0, 1024).indexOf("%PDF-") !== -1;
 }
 
 export async function POST(request: Request) {
   try {
     const ip = getClientIp(request.headers);
     const rl = checkRateLimit(`upload:${ip}`, 300, 10 * 60 * 1000);
+
     if (!rl.allowed) {
       return NextResponse.json(
         { error: "Too many uploads. Please wait a few minutes and try again." },
@@ -37,6 +38,7 @@ export async function POST(request: Request) {
     }
 
     const fileName = file.name || "document.pdf";
+
     const isPdfMime =
       file.type === "application/pdf" ||
       fileName.toLowerCase().endsWith(".pdf");
@@ -73,10 +75,12 @@ export async function POST(request: Request) {
     }
 
     let pages = 0;
+
     try {
       const pdfDoc = await PDFDocument.load(buffer, {
         ignoreEncryption: false,
       });
+
       pages = pdfDoc.getPageCount();
     } catch {
       return NextResponse.json(
@@ -96,6 +100,7 @@ export async function POST(request: Request) {
     }
 
     const fileKey = `uploads/${Date.now()}-${randomUUID()}.pdf`;
+
     await uploadPrivatePdf(fileKey, buffer);
 
     return NextResponse.json({
@@ -107,11 +112,14 @@ export async function POST(request: Request) {
       colorRatePaise: cfg.colorRatePaise,
       maxFileMb: cfg.maxFileMb,
     });
+
   } catch (err) {
-    console.error("Upload failed:", err);
-    return NextResponse.json(
-      { error: "Upload failed. Please try again." },
-      { status: 500 }
-    );
+    console.error("PDF upload failed:", err);
+    const message =
+      err instanceof Error && err.message.includes("Cloudinary")
+        ? err.message
+        : "Upload failed. Please try again.";
+
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
